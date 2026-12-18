@@ -33,12 +33,12 @@ The algorithm follows these steps:
 
 For each tile, we calculate the ratio of the standard deviation of the reconstructed tile to the standard deviation of the original tile. The final directional score is the standard deviation of these ratios across all tiles:
 
-\[
+$$
 S = \operatorname{std}\left(
 \frac{\sigma_{\text{filtered},i}}
 {\sigma_{\text{original},i}}
 \right)
-\]
+$$
 
 We use a threshold of **0.033** to classify images:
 - Score ≥ 0.033: Daguerreotype
@@ -68,6 +68,5 @@ All three unique daguerreotypes scored above the 0.033 threshold, while all ambr
 The results are promising but preliminary. The dataset is small, and factors such as lighting, reflections, camera angle, image condition, and ornate frames may affect the scores. The threshold was selected based on the available test images and has not been validated on a larger independent dataset. Further testing is needed before the algorithm can be considered reliable for general use.
 
 ## References
-
 - Library of Congress. (n.d.). *Care, handling, and storage of photographs.* https://www.loc.gov/preservation/care/photo.html
 - Tang, et al. (2010). *Digital analysis and restoration of daguerreotypes.* Proceedings of SPIE, 7531. https://doi.org/10.1117/12.838692
