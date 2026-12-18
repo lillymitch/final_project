@@ -34,9 +34,9 @@ The algorithm follows these steps:
 For each tile, we calculate the ratio of the standard deviation of the reconstructed tile to the standard deviation of the original tile. The final directional score is the standard deviation of these ratios across all tiles:
 
 $$
-S = \operatorname{std}\left(
-\frac{\sigma_{\text{filtered},i}}
-{\sigma_{\text{original},i}}
+S = \mathrm{std}\left(
+\frac{\sigma_{\mathrm{filtered},i}}
+{\sigma_{\mathrm{original},i}}
 \right)
 $$
 
