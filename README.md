@@ -1,6 +1,9 @@
 # Final Project: Classifying Daguerreotypes
 **Lilly and Jayda**
 
+### Preface: Jupyter Notebooks
+The number of the notebook correlates with the order in which it was created (aka the lower the number the earlier it was created and vice versa)
+
 ## 1. Introduction
 
 Daguerreotypes, ambrotypes, and tintypes are early photographic processes that can be difficult to distinguish, especially in digital images. Identifying the process is important because different photographic materials require different preservation and handling methods.
