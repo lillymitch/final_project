@@ -45,14 +45,15 @@ The HPRF procedure is:
 $$
 N_j =
 \frac{
-A_j - \operatorname{mean}(A_{j-8}, \ldots, A_{j+7})
+A_j - \mathrm{mean}(A_{j-8}, \ldots, A_{j+7})
 }{
-\operatorname{mean}(A_{j-8}, \ldots, A_{j+7})
+\mathrm{mean}(A_{j-8}, \ldots, A_{j+7})
 }
 \times 100
 $$
 
 where \(A_j\) is the average log-magnitude in angular bin \(j\).
+
 8. Select directions whose normalized values are at least the threshold of 20%. These directions form a frequency-domain mask. The mask is made symmetric about the spectrum's center so that the inverse Fourier transform produces a real-valued reconstruction.
 9. Multiply the shifted Fourier transform by the mask and apply the inverse FFT to reconstruct each tile using the selected directional frequency components.
 
