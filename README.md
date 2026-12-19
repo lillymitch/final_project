@@ -1,42 +1,64 @@
 # Final Project: Classifying Daguerreotypes
 **Lilly and Jayda**
 
-### Preface: Jupyter Notebooks
-The number of the notebook correlates with the order in which it was created (aka the lower the number the earlier it was created and vice versa)
-
 ## 1. Introduction
 
 Daguerreotypes, ambrotypes, and tintypes are early photographic processes that can be difficult to distinguish, especially in digital images. Identifying the process is important because different photographic materials require different preservation and handling methods.
 
-The goal of this project was to develop an image-processing algorithm that determines whether a digital photograph is a daguerreotype. We explored whether mathematical features in an image could distinguish daguerreotypes from ambrotypes and tintypes without physically examining the original photograph.
+The goal of this project was to investigate whether image-processing features could help determine whether a digital photograph is a daguerreotype, rather than an ambrotype or tintype, without physically examining the original photograph. We explored texture and frequency-domain methods and developed a High-Pass Radial Filtering (HPRF) approach that measures directional frequency structure across local image regions.
 
-This project applies course concepts including the Fast Fourier Transform (FFT), frequency-domain analysis, and high-pass filtering. We initially explored Gabor wavelets but ultimately developed a High-Pass Radial Filter (HPRF) approach. Images used for testing were provided by Middlebury Special Collections. We also collaborated with ChatGPT for some of the more advanced concepts that were beyond the scope of this class. 
+Images used for testing were provided by Middlebury Special Collections. The method is experimental: it analyzes patterns in digital images and does not directly identify the chemical or physical materials of the original photograph.
 
 ## 2. Methods
 
-### Initial Approach: Gabor Wavelets
+### Initial approach: Gabor wavelets
 
-We first tested Gabor wavelets to identify directional textures and edges in the photographs. We applied filters at multiple orientations and scales. However, the filters often detected picture frames and other image details rather than features specific to daguerreotypes. Because this approach did not reliably distinguish the photographic processes, we moved to the HPRF method.
+We first explored Gabor wavelets to identify local texture and edge patterns at different orientations and scales. We created a bank of 20 Gabor kernels using four orientations (0°, 45°, 90°, and 135°) and five sigma values (1, 3, 5, 7, and 10), with frequency held constant at 0.275.
 
-### Final Approach: High-Pass Radial Filtering
+Each kernel was normalized by subtracting its mean to make it zero-mean and dividing by its L2 norm to give it unit energy. The grayscale image was normalized by subtracting its mean intensity and dividing by its standard deviation. We convolved the normalized image with the real and imaginary parts of each kernel and calculated the magnitude response using the hypotenuse of the two responses.
 
-The final algorithm was implemented in Python using NumPy, Scikit-image, SciPy, and Matplotlib. 
+The filter responses were visualized to compare how different orientations and scales responded to image texture. However, Gabor responses could also emphasize picture frames, edges, and other details that were not necessarily specific to daguerreotypes. We therefore continued with a frequency-domain approach.
 
-This algorithm was inspired by the paper, “Digital Analysis and Restoration of Daguerreotypes.” The authors’ goal was to take daguerreotype images, and “distinguish daguerreotype plate and image features from deterioration, contaminant particulates, and optical imaging error" (Tang et al, n.d). The authors decided to focus on observational phenomena, with one of them being polishing scratches. Polishing scratches occurred when buffing a daguerreotype, which creates unique scratch patterns. The authors included a pseudo-algorithm whose purpose was to emphasize those scratches. Using this algorithm, we took the daguerreotypes that we had acquired and implemented it to a certain extent: 
+### Intermediate exploration: Fourier and directional-frequency analysis
 
-The algorithm follows these steps:
+We next divided grayscale photographs into 192 × 192 pixel tiles so that texture could be examined locally. When an image dimension was not an exact multiple of the tile size, an additional tile was placed at the far edge to include the remaining region; this can cause overlap with the preceding tile.
 
-1. Convert the input image to grayscale.
-2. Divide the image into 192 × 192 pixel tiles.
-3. Apply a 2D Hann window to each tile to reduce edge effects.
-4. Compute the 2D FFT and shift the zero-frequency component to the center.
-5. Calculate the logarithmic magnitude spectrum.
-6. Group frequency information into 360 angular bins.
-7. Exclude frequencies within a radius of 5 pixels and retain frequencies below a radius of 96 pixels.
-8. Compare each angular bin with the average of its 16 neighboring bins. Retain bins that are at least 20% above their local average, creating a symmetric frequency mask.
-9. Apply the mask and use the inverse FFT to reconstruct each tile.
+For each tile, we applied a two-dimensional Hann window to reduce edge effects and computed the 2D Fast Fourier Transform (FFT). We shifted the zero-frequency component to the center and visualized the logarithm of the Fourier magnitude. These frequency representations helped us inspect how image detail was distributed across directions.
 
-For each tile, we calculate the ratio of the standard deviation of the reconstructed tile to the standard deviation of the original tile. The final directional score is the standard deviation of these ratios across all tiles:
+We calculated a directional profile for each tile by grouping the Fourier magnitude into 360 one-degree angular bins, from −180° through 179°. The mean log-magnitude within each bin provided a summary of the frequency content associated with that direction. We plotted individual profiles, compared profiles from different tiles, and visualized the mean profile and standard-deviation band across all tiles. We also recorded the angles associated with each profile's maximum and minimum values.
+
+This stage helped us explore directional structure, but the profiles alone did not provide a classification score. We developed the HPRF method to select unusually strong directions, reconstruct tiles from the selected frequency components, and measure the variation retained after filtering.
+
+### Final Approach: High-Pass Radial Filtering (HPRF)
+
+The final method uses the same tiled Fourier representation but adds radial frequency selection and local angular normalization. The algorithm was implemented in Python using NumPy, Matplotlib, Scikit-image, and SciPy.
+
+The HPRF procedure is:
+1. Load the photograph and convert it to grayscale.
+2. Divide the image into 192 × 192 pixel tiles. Edge tiles are included when necessary and may overlap earlier tiles.
+3. Apply a 2D Hann window to each tile and compute its 2D FFT.
+4. Shift the Fourier transform so that the zero-frequency component is centered, then calculate the log-magnitude spectrum using log1p.
+5. Calculate the angle and radial distance of each frequency coordinate. Exclude frequencies within an inner radius of 5 pixels and retain frequencies with a radius below half the tile size (96 pixels for 192 × 192 tiles).
+6. Group the remaining frequency magnitudes into 360 one-degree angular bins and calculate the mean log-magnitude for each direction.
+7. Normalize each angular value against the mean of its 16 neighboring bins (eight on either side, wrapping around the angular profile). The normalized value is expressed as a percentage:
+
+$$
+N_j =
+\frac{
+A_j - \operatorname{mean}(A_{j-8}, \ldots, A_{j+7})
+}{
+\operatorname{mean}(A_{j-8}, \ldots, A_{j+7})
+}
+\times 100
+$$
+
+where \(A_j\) is the average log-magnitude in angular bin \(j\).
+8. Select directions whose normalized values are at least the threshold of 20%. These directions form a frequency-domain mask. The mask is made symmetric about the spectrum's center so that the inverse Fourier transform produces a real-valued reconstruction.
+9. Multiply the shifted Fourier transform by the mask and apply the inverse FFT to reconstruct each tile using the selected directional frequency components.
+
+### Directional score and classification
+
+For each tile, we calculate the standard deviation of the HPRF-reconstructed tile and divide it by the standard deviation of the corresponding original tile. This ratio measures how much intensity variation remains after directional filtering, relative to the original tile. We then calculate the standard deviation of these ratios across all tiles to obtain one directional score for the image:
 
 $$
 S = \mathrm{std}\left(
@@ -49,6 +71,8 @@ We use a threshold of **0.033** to classify images:
 - Score ≥ 0.033: Daguerreotype
 - Score < 0.033: Not a daguerreotype
 
+The second category combines ambrotypes and tintypes; the classifier does not distinguish between those two processes. The cutoff was chosen using the small set of reference images in this project and is not a validated universal boundary.
+
 The algorithm runs in a Jupyter notebook. Users provide an image path, and the notebook outputs the calculated score and classification.
 
 ## 3. Results
@@ -60,15 +84,16 @@ The algorithm was tested on daguerreotype, ambrotype, and tintype photographs fr
 | Daguerreotype 1 | 0.03686 | Daguerreotype |
 | Daguerreotype 2 | 0.04356 | Daguerreotype |
 | Daguerreotype 3 | 0.03829 | Daguerreotype |
+| Daguerreotype 4 | 0.02903 | Not a daguerreotype |
 | Ambrotype 1 | 0.02644 | Not a daguerreotype |
 | Ambrotype 2 | 0.02073 | Not a daguerreotype |
 | Ambrotype 3 | 0.02544 | Not a daguerreotype |
 | Ambrotype 4 | 0.02629 | Not a daguerreotype |
 | Tintype 1 | 0.02920 | Not a daguerreotype |
 
-One additional daguerreotype entry was a duplicate of Daguerreotype 3, so the nine test entries represented eight unique photographs.
+Using the labels assigned to the test images, the classifier correctly identifies three of the four daguerreotypes and all five comparison images. Dag 4 is a false negative because its score falls below the 0.033 cutoff. Thus, the results are encouraging for this small sample, but they do not show perfect separation.
 
-All three unique daguerreotypes scored above the 0.033 threshold, while all ambrotypes and the tintype scored below it. These initial results suggest that the HPRF method can distinguish the examples in our dataset.
+The notebook also compares tile-level relative standard-deviation measurements using their mean, median, standard deviation, and 90th percentile. These summaries describe how the retained variation is distributed across tiles. They should be interpreted cautiously because tiles from the same photograph are not independent examples of a photographic process.
 
 The results are promising but preliminary. The dataset is small, and factors such as lighting, reflections, camera angle, image condition, and ornate frames may affect the scores. The threshold was selected based on the available test images and has not been validated on a larger independent dataset. Further testing is needed before the algorithm can be considered reliable for general use. 
 
